@@ -35,4 +35,6 @@ li{display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px;cursor:
 @media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,3fr) minmax(0,2fr);border:0}aside{padding:4px;min-width:0}.brand,aside em{display:none}nav{display:flex;overflow-x:auto}nav button{width:auto;white-space:nowrap}#winbtns.off{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 html[data-theme=gold] body{background:linear-gradient(#0009,#0009),url(gold.jpg) center/cover}
+html[data-theme=purple] body{background:linear-gradient(#0009,#0009),url(purple.jpg) center/cover}
+
 
