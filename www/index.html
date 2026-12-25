@@ -1,0 +1,14 @@
+<!doctype html><html lang="en" data-theme="red"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>MIDO Music Player</title><link rel="stylesheet" href="style.css"></head><body>
+<aside><div class="brand"><div class="bars">▂▅█▆▃</div><b>MIDO</b><small>Music Player</small></div><nav id="nav"></nav><em>Enjoy Your Music</em></aside>
+<main>
+<header><input id="q" type="search" placeholder="Search for songs..."><label class="add">+ أضف ملفات<input id="files" type="file" multiple accept="audio/*,video/*" hidden></label>
+<span id="winbtns"><button data-w="min">—</button><button data-w="max">▢</button><button data-w="close">✕</button></span></header>
+<section id="stage"><div id="art"><img src="hp.png" alt=""><div id="disc"></div></div><video id="v" playsinline></video><canvas id="viz"></canvas></section>
+<div id="info"><div><h1 id="title">MIDO Music Player</h1><p id="sub">أضف أغنية أو فيديو للبدء</p></div><button id="fav" aria-label="Favorite">♥</button></div>
+<div class="seek"><input id="seek" type="range" min="0" max="1000" value="0"><div><span id="cur">00:00</span><span id="dur">00:00</span></div></div>
+<div class="ctl"><button id="shuf" aria-label="Shuffle">⤨</button><button id="prev" aria-label="Previous">⏮︎</button><button id="play" aria-label="Play">▶︎</button><button id="next" aria-label="Next">⏭︎</button><button id="rep" aria-label="Repeat">⟲</button></div>
+<div class="vol">🔊<input id="vol" type="range" min="0" max="1" step=".01" value=".8"><button id="full" aria-label="Fullscreen">⤢</button></div>
+</main>
+<div id="side"><h2 id="head">♫ Home</h2><ul id="list"></ul></div>
+<div id="panel" hidden></div><div id="toast" role="status"></div>
+<script src="config.js"></script><script src="app.js"></script></body></html>
