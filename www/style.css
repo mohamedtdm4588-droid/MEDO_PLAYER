@@ -36,5 +36,6 @@ li{display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px;cursor:
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 html[data-theme=gold] body{background:linear-gradient(#0009,#0009),url(gold.jpg) center/cover}
 html[data-theme=purple] body{background:linear-gradient(#0009,#0009),url(purple.jpg) center/cover}
+[data-theme=purple] #art img{mix-blend-mode:screen;opacity:.6}
 
 
