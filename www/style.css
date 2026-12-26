@@ -47,5 +47,10 @@ html body #panel .cards{flex-wrap:nowrap;gap:6px}
 html body #panel .cards button{width:auto;flex:1;min-width:0;padding:10px 0;font-size:12px}
 html body .cards svg{width:30px}
 }
+/* أزرار النافذة في الركن اليمين */
+@media(min-width:801px){
+html body #winbtns{position:fixed;top:8px;right:16px;z-index:20}
+html body #side{margin-top:34px}
+}
 
 
