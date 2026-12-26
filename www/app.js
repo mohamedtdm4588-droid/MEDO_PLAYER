@@ -124,3 +124,47 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @keyframes float{to{translate:0 -10px}}
 @keyframes eq{to{transform:scaleY(.3)}}
 </style>`);
+// القائمة الجانبية الجديدة
+(()=>{
+const ic={
+Home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z" fill="currentColor"/>',
+'My Music':'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+Favorites:'<path d="M12 20S3 15 3 8.5C3 4 9 3 12 7c3-4 9-3 9 1.500C21 15 12 20 12 20z"/>',
+Recent:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
+Playlist:'<path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/>',
+Settings:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+About:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/>'};
+document.querySelectorAll('nav button').forEach((b,i)=>{b.style.setProperty('--i',i);
+  b.innerHTML=`<svg viewBox="0 0 24 24">${ic[b.dataset.n]}</svg><span>${b.dataset.n}</span>`});
+$('.bars').outerHTML='<div class="logo"><i>♫</i><img src="hp.png" alt=""><i>♫</i></div>';
+$('aside em').insertAdjacentHTML('beforebegin','<div class="neq">'+[2,3,5,7,9,6,10,14,9,6,8,5,3,4,2].map((h,i)=>`<s style="height:${h*3}px;--i:${i}"></s>`).join('')+'</div>');
+document.head.insertAdjacentHTML('beforeend',`<style>
+aside{border:2px solid var(--c);border-radius:24px;box-shadow:0 0 18px color-mix(in srgb,var(--c) 60%,transparent),inset 0 0 25px color-mix(in srgb,var(--c) 20%,transparent)}
+.logo{display:flex;align-items:center;justify-content:center;color:var(--c)}
+.logo img{width:75%;filter:hue-rotate(var(--hue));mask-image:radial-gradient(closest-side,#000 70%,transparent);animation:nbeat 1.2s ease-in-out infinite alternate}
+.logo i{font-style:normal;font-size:20px;animation:nfloat 1.5s ease-in-out infinite alternate}
+.brand b{background:linear-gradient(110deg,#999 30%,#fff 50%,#999 70%) 0 0/250% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;animation:nshine 3s linear infinite}
+.brand small{color:var(--c);letter-spacing:3px}
+aside nav button{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;margin-bottom:8px;padding:11px 18px;border:1px solid #ffffff18;border-radius:30px;background:#111d;font-weight:600;animation:nin .5s calc(var(--i)*70ms) backwards}
+nav svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+aside nav button:hover{translate:5px 0;border-color:var(--c)}
+aside nav button.on{border-color:var(--c);background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 25%,#000));animation:nglow 1.1s ease-in-out infinite alternate}
+nav .on::before{content:"";position:absolute;left:7px;top:22%;bottom:22%;width:4px;border-radius:4px;background:#fff;animation:nbar .7s infinite alternate}
+nav .on::after{content:"";position:absolute;top:0;bottom:0;width:40px;background:linear-gradient(90deg,transparent,#fff6,transparent);transform:skewX(-20deg);animation:nsweep 1.8s infinite}
+nav .on svg{animation:nicon .6s ease-in-out infinite alternate}
+.neq{display:flex;justify-content:center;align-items:flex-end;gap:3px;height:45px;margin:8px 0;flex:none}
+.neq s{width:7px;transform-origin:bottom;background:repeating-linear-gradient(to top,var(--c) 0 4px,transparent 4px 6px);animation:nbars .6s calc(var(--i)*-170ms) infinite alternate}
+@media(min-width:801px){body{grid-template-columns:230px 1fr 290px}}
+@media(max-width:800px){aside{border:0;box-shadow:none}.neq{display:none}aside nav button{width:auto;flex:none;margin:0 3px;padding:9px 18px}}
+@media(max-height:700px){.logo,.neq{display:none}}
+@keyframes nin{from{opacity:0;translate:-40px 0}}
+@keyframes nglow{from{box-shadow:0 0 5px var(--c)}to{box-shadow:0 0 20px var(--c),inset 0 0 10px #fff6}}
+@keyframes nsweep{from{left:-25%}to{left:125%}}
+@keyframes nbar{to{top:35%;bottom:35%}}
+@keyframes nicon{to{transform:scale(1.25)}}
+@keyframes nbeat{to{scale:1.07}}
+@keyframes nfloat{to{translate:0 -8px}}
+@keyframes nshine{to{background-position:-250% 0}}
+@keyframes nbars{to{transform:scaleY(.3)}}
+</style>`);
+})();
