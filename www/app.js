@@ -168,3 +168,20 @@ nav .on svg{animation:nicon .6s ease-in-out infinite alternate}
 @keyframes nbars{to{transform:scaleY(.3)}}
 </style>`);
 })();
+// النافذة المصغرة (ويندوز)
+if(window.desk){
+  $('#winbtns').insertAdjacentHTML('afterbegin','<button id="mini" title="نافذة مصغرة">⧉</button>');
+  document.body.insertAdjacentHTML('beforeend','<button id="unmini" title="تكبير">⤢</button>');
+  const setMini=on=>{$('#panel').hidden=true;document.body.classList.toggle('mini',on);desk.win(on?'mini':'full')};
+  $('#mini').onclick=()=>setMini(true);$('#unmini').onclick=()=>setMini(false);
+  document.head.insertAdjacentHTML('beforeend',`<style>
+#unmini{display:none}
+body.mini{display:flex;flex-direction:column;justify-content:center;padding:8px 14px;-webkit-app-region:drag;animation:minin .3s}
+body.mini aside,body.mini #side,body.mini header,body.mini #stage,body.mini .vol{display:none}
+body.mini main{gap:2px}body.mini h1{font-size:14px;max-width:240px}body.mini #sub{display:none}
+body.mini button,body.mini input{-webkit-app-region:no-drag}
+body.mini #play{width:40px;height:40px}
+body.mini #unmini{display:block;position:fixed;top:6px;right:10px;font-size:18px}
+@keyframes minin{from{opacity:0;scale:.9}}
+</style>`);
+}
