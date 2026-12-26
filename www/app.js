@@ -80,3 +80,47 @@ try{theme(localStorage.theme||'red')}catch{}
 P.CapacitorUpdater?.notifyAppReady();
 const open=indexedDB.open('mido',1);open.onupgradeneeded=()=>open.result.createObjectStore('t',{keyPath:'id'});
 open.onsuccess=async()=>{db=open.result;tracks=await store('readonly',s=>s.getAll());navigator.storage?.persist?.();render();setTimeout(check,3000)};
+// قائمة الإعدادات الجديدة
+function settings(){
+  const p=$('#panel'), pal='<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 100 20c3 0 1-4 4-4h3c2 0 3-2 3-4C22 7 17 2 12 2z"/><g fill="#111"><circle cx="7" cy="12" r="1.7"/><circle cx="9" cy="7" r="1.7"/><circle cx="15" cy="7" r="1.7"/></g></svg>';
+  const colors=[['red','أحمر','#ff1427'],['blue','أزرق','#0a84ff'],['gold','ذهبي','#f2b01e'],['purple','بنفسجي','#c31cff'],['cyan','سماوي','#12d8f5']];
+  p.innerHTML=`<div class="set" dir="rtl">
+  <h3 class="tab">♫ اللون</h3><button class="close" aria-label="إغلاق">✕</button>
+  <div class="cards">${colors.map(([k,n,c],i)=>`<button data-t="${k}" style="--k:${c};--i:${i}">${pal}<span>${n}</span></button>`).join('')}</div>
+  <h4><i>⚙</i> التحديث (الإصدار ${CFG.version})</h4>
+  <button class="pill" id="up"><i>⟳</i> ابحث عن تحديث</button>
+  <button class="pill close"><i>⇥</i> إغلاق</button>
+  <b class="clef">𝄞</b><div class="eq">${[30,50,40,75,60,90,70].map((h,i)=>`<s style="height:${h}%;--i:${i}"></s>`).join('')}</div></div>`;
+  p.hidden=false;
+  const mark=()=>p.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('sel',b.dataset.t===document.documentElement.dataset.theme));
+  p.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{theme(b.dataset.t);mark()});
+  p.querySelectorAll('.close').forEach(b=>b.onclick=()=>p.hidden=true);
+  $('#up').onclick=()=>check(true);
+  mark();
+}
+document.head.insertAdjacentHTML('beforeend',`<style>
+#panel:has(.set){width:min(620px,95vw);padding:0;background:linear-gradient(160deg,#1b1b1f,#000 60%);box-shadow:0 0 35px var(--c),inset 0 0 30px color-mix(in srgb,var(--c) 35%,transparent);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+.set{position:relative;padding:0 18px 22px;overflow:hidden}
+.set .tab{display:inline-block;padding:8px 55px;margin-bottom:22px;font-size:24px;border-radius:0 0 22px 22px;background:linear-gradient(#000,color-mix(in srgb,var(--c) 75%,#000));box-shadow:0 0 18px var(--c)}
+#panel .set .close:not(.pill){position:absolute;top:10px;right:10px;width:38px;height:38px;margin:0;padding:0;border-radius:50%;color:var(--c)}
+#panel .set .close:not(.pill):hover{rotate:90deg}
+.set .cards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+#panel .cards button{position:relative;width:92px;margin:0;padding:14px 4px;border:2px solid var(--k);border-radius:16px;color:var(--k);box-shadow:0 0 10px var(--k);animation:rise .5s calc(var(--i)*80ms) backwards}
+.cards svg{width:40px;display:block;margin:0 auto 6px}.cards span{color:#fff;font-weight:700}
+#panel .cards button:hover{transform:translateY(-6px) scale(1.06)}
+#panel .cards .sel{animation:glow 1.2s infinite alternate}
+.cards .sel::after{content:"✓";position:absolute;top:-9px;right:-9px;width:24px;height:24px;border-radius:50%;background:var(--k);color:#fff}
+.set h4{margin:20px 0 12px;font-size:19px}.set h4 i{display:inline-block;color:var(--c);font-style:normal;animation:spin 4s linear infinite}
+#panel .set .pill{position:relative;z-index:1;display:block;width:min(340px,90%);margin:10px auto;padding:13px;border-radius:30px;background:#111c;font-size:18px;font-weight:700}
+#panel .set .pill:hover{box-shadow:0 0 20px var(--c);transform:scale(1.04)}
+.pill i{display:inline-block;color:var(--c);font-style:normal;margin-inline-end:12px;transition:rotate .5s}#up:hover i{rotate:360deg}
+.clef{position:absolute;left:18px;bottom:20px;font-size:90px;color:var(--c);animation:float 2s ease-in-out infinite alternate}
+.eq{position:absolute;right:14px;bottom:10px;height:80px;display:flex;gap:3px;align-items:flex-end;opacity:.7}
+.eq s{width:7px;background:var(--c);transform-origin:bottom;animation:eq .6s calc(var(--i)*-130ms) infinite alternate}
+@media(max-width:500px){.clef,.eq{display:none}}
+@keyframes pop{from{opacity:0;scale:.6}}
+@keyframes rise{from{opacity:0;translate:0 30px}}
+@keyframes glow{to{box-shadow:0 0 28px var(--k),inset 0 0 14px var(--k)}}
+@keyframes float{to{translate:0 -10px}}
+@keyframes eq{to{transform:scaleY(.3)}}
+</style>`);
