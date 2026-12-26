@@ -298,3 +298,8 @@ body.mini .cover{display:none}body.mini main{border:0;background:none;padding:0}
 @keyframes pulse{0%{box-shadow:0 0 0 0 var(--c),0 0 18px var(--c)}100%{box-shadow:0 0 0 14px transparent,0 0 18px var(--c)}}
 </style>`);
 })();
+// إشعار التحديث
+if(window.desk)desk.onUpdate((s,x)=>{
+  if(s==='loading')new Notification('MIDO Music Player',{body:`🔔 فيه تحديث جديد ${x}، وبيتحمّل دلوقتي`,icon:'logo.png'});
+  if(s==='ready')new Notification('MIDO Music Player',{body:`✅ الإصدار ${x} جاهز، افتح البرنامج ودوس ثبّت`,icon:'logo.png'});
+});
