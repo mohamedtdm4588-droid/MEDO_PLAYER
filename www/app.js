@@ -303,3 +303,70 @@ if(window.desk)desk.onUpdate((s,x)=>{
   if(s==='loading')new Notification('MIDO Music Player',{body:`🔔 فيه تحديث جديد ${x}، وبيتحمّل دلوقتي`,icon:'logo.png'});
   if(s==='ready')new Notification('MIDO Music Player',{body:`✅ الإصدار ${x} جاهز، افتح البرنامج ودوس ثبّت`,icon:'logo.png'});
 });
+// شكل الموبايل الجديد (أندرويد)
+if(!window.desk)(()=>{
+const bars=(n,c)=>`<div class="${c}">`+Array.from({length:n},(_,i)=>`<s style="height:${20+Math.round(80*Math.sin(Math.PI*(i+1)/(n+1))*(i%3?1:.6))}%;--i:${i}"></s>`).join('')+'</div>';
+$('main').insertAdjacentHTML('afterbegin',`<div class="mh"><button id="mmenu" aria-label="القائمة">☰</button><div class="mlogo">${bars(21,'mb')}<b>MIDO</b><small>Music Player</small></div><span><button id="mab" aria-label="About">ⓘ</button><button id="mset" aria-label="Settings">⚙︎</button></span></div>`);
+$('main').insertAdjacentHTML('beforeend',bars(30,'meq'));
+$('#side').insertAdjacentHTML('afterbegin','<div class="lh"><button id="mback" aria-label="رجوع">‹</button><b>Playlist</b><button id="mfind" aria-label="بحث">🔍︎</button><button id="madd" aria-label="أضف ملفات">＋</button></div><input id="mq" type="search" placeholder="Search for songs..." hidden>');
+$('#side').insertAdjacentHTML('beforeend','<div class="bar"><div class="bt"></div><div class="bn"><b></b><small>MIDO Player</small></div><button id="bp">⏮︎</button><button id="bb">▶︎</button><button id="bx">⏭︎</button></div>');
+const show=l=>document.body.classList.toggle('listing',l);
+const nb=n=>document.querySelector(`nav button[data-n="${n}"]`);
+const mark=()=>{if(document.body.classList.contains('listing')&&view==='Home'){nb('Home').classList.remove('on');nb('Playlist').classList.add('on')}};
+['Home','My Music','Favorites','Recent','Playlist'].forEach(n=>nb(n).addEventListener('click',()=>{show(n!=='Home');mark()}));
+$('#mmenu').onclick=()=>{view='Home';show(true);render()};
+$('#mback').onclick=()=>{view='Home';show(false);render()};
+$('#mset').onclick=()=>settings();$('#mab').onclick=()=>nb('About').click();
+$('#madd').onclick=()=>$('#files').click();
+$('#mfind').onclick=()=>{const q=$('#mq');q.hidden=!q.hidden;if(q.hidden){q.value=$('#q').value='';render()}else q.focus()};
+$('#mq').oninput=e=>{$('#q').value=e.target.value;render()};
+$('#bp').onclick=()=>step(-1);$('#bb').onclick=toggle;$('#bx').onclick=()=>step(1);
+$('.bt').onclick=$('.bn').onclick=()=>nb('Home').click();
+const sync=()=>{$('.bn b').textContent=$('#title').textContent;$('#bb').textContent=$('#play').textContent};
+['#title','#play'].forEach(q=>new MutationObserver(sync).observe($(q),{childList:true,characterData:true,subtree:true}));sync();
+new MutationObserver(mark).observe($('#list'),{childList:true});
+v.addEventListener('play',()=>{if(cur?.video)nb('Home').click()});
+document.head.insertAdjacentHTML('beforeend',`<style>
+.mh,.meq,.lh,#mq,.bar{display:none}
+@media(max-width:800px){
+html body{display:flex;flex-direction:column;gap:6px;padding-left:8px;padding-right:8px}
+html body aside{order:9;flex:none;padding:4px;border-radius:22px}
+html body aside nav button{border:0;background:none;box-shadow:none;font-size:10px;animation:none}
+html body aside nav button[data-n=Settings],html body aside nav button[data-n=About],html body nav .on::after{display:none}
+html body aside nav button.on{color:var(--c);background:radial-gradient(circle at 50% 100%,color-mix(in srgb,var(--c) 45%,transparent),transparent 75%)}
+html body aside nav .on svg{animation:hop .7s ease-in-out infinite alternate;filter:drop-shadow(0 0 6px var(--c))}
+html body main{flex:1;border:0;gap:6px;animation:inL .35s}
+html body #side{display:none}
+html body.listing main{display:none}
+html body.listing #side{display:flex;flex:1;min-height:0;animation:inR .35s}
+html body main>header,html body .vol,html body .cover,html body .ph{display:none}
+.mh{display:flex;justify-content:space-between;align-items:flex-start;font-size:22px}
+.mh>button{width:56px;text-align:start}.mh span{width:56px;display:flex;gap:6px;justify-content:flex-end}
+.mlogo{text-align:center;font-style:italic;line-height:1.1}.mlogo b{display:block;font-size:38px;font-weight:900;background:linear-gradient(110deg,#bbb 30%,#fff 50%,#bbb 70%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine2 3s linear infinite}
+.mlogo small{color:var(--c);font-size:14px;letter-spacing:2px}
+.mb,.meq{display:flex;align-items:flex-end;justify-content:center;gap:2px}.mb{height:26px}.mb s{width:4px}
+.meq{height:36px;flex:none}.meq s{width:6px}
+.mb s,.meq s{background:repeating-linear-gradient(to top,var(--c) 0 3px,transparent 3px 5px);transform-origin:bottom}
+.playing .mb s,.playing .meq s{animation:dance .5s calc(var(--i)*-170ms) infinite alternate}
+html body #info{position:relative;justify-content:center;text-align:center;padding:0 40px}
+html body #info h1{animation:up .5s}html body #sub::before,html body #sub::after{content:"";display:inline-block;width:40px;height:1px;background:var(--c);vertical-align:middle;margin:0 10px}
+html body #fav{position:absolute;right:4px}
+html body .ctl{justify-content:space-around;gap:0}#rep{order:-1}#shuf{order:9}
+html body #stage::after{height:60%;top:auto;transform:none;animation:spin 5s linear infinite;scale:1.25 .55}
+.lh{display:flex;align-items:center;gap:6px;font-size:22px;margin-bottom:10px}.lh b{flex:1;text-align:center}.lh button{width:36px;font-size:22px}
+#mq:not([hidden]){display:block;flex:none;margin-bottom:8px;padding:8px 14px;border-radius:20px;border:1px solid var(--c);background:#000;color:#fff}
+.bar{display:flex;align-items:center;gap:12px;flex:none;margin-top:8px;padding:8px;border:1px solid var(--c);border-radius:18px;animation:up .4s,beam 1.4s infinite alternate}
+.bt{width:48px;height:44px;border-radius:10px;background:url(hp.png) center/cover;filter:hue-rotate(var(--hue))}
+.playing .bt{animation:hop .5s infinite alternate}
+.bn{flex:1;min-width:0}.bn b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}.bn small{color:var(--c)}
+#bb{width:42px;height:42px;border:2px solid var(--c);border-radius:50%;box-shadow:0 0 12px var(--c)}
+}
+@keyframes hop{to{transform:translateY(-4px) scale(1.1)}}
+@keyframes inL{from{opacity:0;translate:-40px 0}}
+@keyframes inR{from{opacity:0;translate:40px 0}}
+@keyframes up{from{opacity:0;translate:0 14px}}
+@keyframes dance{to{transform:scaleY(.25)}}
+@keyframes beam{to{box-shadow:0 0 16px var(--c)}}
+@keyframes shine2{to{background-position:-250% 0}}
+</style>`);
+})();
