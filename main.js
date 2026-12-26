@@ -13,7 +13,20 @@ app.whenReady().then(()=>{
   autoUpdater.on('update-not-available',()=>send('none'));
   autoUpdater.on('error',()=>send('error'));
 });
-ipcMain.on('win',(e,a)=>a==='min'?w.minimize():a==='max'?(w.isMaximized()?w.unmaximize():w.maximize()):w.close());
-ipcMain.on('check',()=>autoUpdater.checkForUpdates().catch(()=>send('error')));
+let old;
+ipcMain.on('win',(e,a)=>{
+  if(a==='min')return w.minimize();
+  if(a==='max')return w.isMaximized()?w.unmaximize():w.maximize();
+  if(a==='mini'){
+    if(w.isMaximized())w.unmaximize();
+    old=w.getBounds();
+    const s=require('electron').screen.getDisplayMatching(old).workArea;
+    w.setMinimumSize(360,170);
+    w.setBounds({width:360,height:170,x:s.x+s.width-376,y:s.y+s.height-186});
+    return w.setAlwaysOnTop(true);
+  }
+  if(a==='full'){w.setAlwaysOnTop(false);w.setBounds(old);return w.setMinimumSize(420,600);}
+  w.close();
+});ipcMain.on('check',()=>autoUpdater.checkForUpdates().catch(()=>send('error')));
 ipcMain.on('install',()=>autoUpdater.quitAndInstall());
 app.on('window-all-closed',()=>app.quit());
