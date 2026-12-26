@@ -37,5 +37,15 @@ li{display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px;cursor:
 html[data-theme=gold] body{background:linear-gradient(#0009,#0009),url(gold.jpg) center/cover}
 html[data-theme=purple] body{background:linear-gradient(#0009,#0009),url(purple.jpg) center/cover}
 [data-theme=purple] #art img{mix-blend-mode:screen;opacity:.4}
+/* ضبط الموبايل */
+@media(max-width:800px){
+html body aside nav{overflow:visible;gap:3px}
+html body aside nav button{flex:1;min-width:0;width:auto;flex-direction:column;justify-content:center;gap:3px;margin:0;padding:6px 0;border-radius:14px;font-size:9px;white-space:nowrap}
+html body aside nav button:hover{translate:none}
+html body nav .on::before{display:none}
+html body #panel .cards{flex-wrap:nowrap;gap:6px}
+html body #panel .cards button{width:auto;flex:1;min-width:0;padding:10px 0;font-size:12px}
+html body .cards svg{width:30px}
+}
 
 
