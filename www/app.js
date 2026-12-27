@@ -88,7 +88,7 @@ async function check(manual){
     panel(`<h3>يوجد إصدار جديد ${ver}</h3><button id="go">حدّث الآن</button>`);
     $('#go').onclick=async()=>{toast('جاري التحديث…');try{const b=await P.CapacitorUpdater.download({url:a.browser_download_url,version:ver});await P.CapacitorUpdater.set({id:b.id})}catch{toast('فشل التحديث، حاول مرة أخرى')}};
   }catch{if(manual)toast('تعذّر البحث عن تحديث')}}
-try{theme(localStorage.theme||'red')}catch{}
+try{theme(localStorage.theme||'blue')}catch{}
 P.CapacitorUpdater?.notifyAppReady();
 const open=indexedDB.open('mido',1);open.onupgradeneeded=()=>open.result.createObjectStore('t',{keyPath:'id'});
 open.onsuccess=async()=>{db=open.result;tracks=await store('readonly',s=>s.getAll());navigator.storage?.persist?.();render();setTimeout(check,3000)};
@@ -392,6 +392,8 @@ let pls=[],openPl=null,selecting=false,target=null,ready=false,lastView=view;
 const sel=new Set();
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(pls))}catch{toast('تعذّر حفظ البلاي ليست')}};
 const find=id=>pls.find(p=>p.id===id);
+window.makeList=(name,ids)=>{pls.push({id:crypto.randomUUID(),name,ids});persist();render()};
+window.lists=()=>pls;
 // أول مرة: نقل الأغاني اللي كانت متعلّمة ✓ لبلاي ليست
 function init(){
   if(ready||!tracks.length)return;ready=true;
@@ -693,7 +695,7 @@ v.onended=()=>{if(repeat===2)return start();if(!S.smart&&!repeat&&!shuffle&&queu
 // الإيكولايزر
 let eq,ghost,gurl,timer,fade;
 function wire(){if(eq||!ac)return;eq=[60,250,1000,4000,12000].map((f,i)=>{const n=ac.createBiquadFilter();n.type=i===0?'lowshelf':i===4?'highshelf':'peaking';n.frequency.value=f;n.gain.value=S.eq[i];return n});
-  an.disconnect();[an,...eq,ac.destination].reduce((a,b)=>(a.connect(b),b));
+  an.disconnect();[an,...eq,...(window.fx?.()||[]),ac.destination].reduce((a,b)=>(a.connect(b),b));
   ghost=new Audio();ac.createMediaElementSource(ghost).connect(eq[0])}
 v.addEventListener('play',wire);
 const setEq=a=>{S.eq=[...a];keep();eq?.forEach((n,i)=>n.gain.value=a[i])};
@@ -724,12 +726,49 @@ function sleep(){open('مؤقت النوم');$('#px').innerHTML=`<p id="left">${
   add('ابدأ',()=>{if(i.value>0){setSleep(+i.value);sleep()}});add('إلغاء المؤقت',()=>{setSleep(0);sleep()})}
 // الكلمات LRC
 const parse=s=>s.split(/\r?\n/).flatMap(l=>{const m=[...l.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)],text=l.replace(/\[[^\]]*\]/g,'').trim();return m.length?m.map(x=>({at:x[1]*60+ +x[2],text})):/^\[/.test(l)?[]:text?[{at:null,text}]:[]}).sort((a,b)=>a.at-b.at);
-function lyrics(){if(!cur)return toast('شغّل أغنية الأول');const t=cur;open('كلمات الأغنية');
+const norm=s=>(s||'').toLowerCase().replace(/\.(mp3|m4a|wav|flac)$/,'').replace(/[\(\[][^\)\]]*[\)\]]|official|video|audio|lyrics|كلمات/g,' ').replace(/[أإآ]/g,'ا').replace(/[_\-–|.]+/g,' ').replace(/\s+/g,' ').trim();
+const guess=t=>{const p=t.name.replace(/^\d+[\s._-]+/,'').split(' - ');return{artist:t.artist||(p.length>1?p[0]:''),title:p.length>1?p.slice(1).join(' '):p[0]}};
+const state=new Map();
+async function ask(q){const r=await fetch('https://lrclib.net/api/search?'+new URLSearchParams(q),{signal:AbortSignal.timeout(10000)});if(!r.ok)throw 0;return r.json()}
+async function search(t,force,custom){
+  if(state.get(t.id)==='busy'||(!force&&(t.lrc||t.nolrc>Date.now()-6048e5)))return;
+  state.set(t.id,'busy');show(t);
+  try{const g=custom||guess(t),title=norm(g.title),artist=norm(g.artist),dur=t===cur&&v.duration||t.dur||0;
+    // لازم العنوان يطابق، ومعاه الفنان أو مدة الأغنية
+    const ok=r=>(r.syncedLyrics||r.plainLyrics)&&norm(r.trackName)===title&&(artist?norm(r.artistName).includes(artist)||artist.includes(norm(r.artistName)):dur&&Math.abs(r.duration-dur)<4);
+    let l=(await ask(artist?{track_name:title,artist_name:artist}:{q:title})).filter(ok);
+    if(!l.length&&artist)l=(await ask({q:artist+' '+title})).filter(ok);
+    const off=r=>dur?Math.abs(r.duration-dur):0;
+    l.sort((a,b)=>!!b.syncedLyrics-!!a.syncedLyrics||off(a)-off(b));
+    const hit=l[0];
+    if(hit){t.lrc=(off(hit)<6&&hit.syncedLyrics)||hit.plainLyrics||hit.syncedLyrics.replace(/\[[^\]]*\]/g,'');t.nolrc=0;state.delete(t.id)}
+    else{t.nolrc=Date.now();state.set(t.id,'none')}
+    if(tracks.includes(t))await save(t)}
+  catch{state.set(t.id,'error')}
+  show(t)}
+function show(t){if(t!==cur)return;strip();if($('#lrc')&&!$('#panel').hidden)lyrics()}
+function lyrics(){if(!cur)return toast('شغّل أغنية الأول');const t=cur,st=state.get(t.id);open('كلمات الأغنية');
+  const box=document.createElement('div');box.id='lrc';box.style.cssText='max-height:40vh;overflow:auto';$('#px').append(box);
+  if(!t.lrc)box.textContent=st==='busy'?'جاري البحث…':st==='error'?'تعذّر الاتصال، اتأكد من النت وحاول تاني':'مالقيتش كلمات للأغنية دي';
+  parse(t.lrc||'').forEach(l=>{const p=document.createElement('p');p.textContent=l.text||'♪';p.dir='auto';p.style.padding='6px';if(l.at!==null){p.dataset.at=l.at;p.style.cursor='pointer';p.onclick=()=>seekTo(l.at)}box.append(p)});
+  const g=guess(t),field=(value,placeholder)=>{const i=Object.assign(document.createElement('input'),{value,placeholder,dir:'auto'});$('#px').append(i);return i};
+  const name=field(g.title,'اسم الأغنية'),art=field(g.artist,'الفنان');
+  add('🔄 بحث من جديد',()=>search(t,true,{title:name.value,artist:art.value}));
+  add('✎ تعديل',()=>{open('تعديل الكلمات');const a=document.createElement('textarea');Object.assign(a,{value:t.lrc||'',dir:'auto',rows:12});a.style.width='100%';$('#px').append(a);
+    add('حفظ',async()=>{t.lrc=a.value.trim();t.nolrc=t.lrc?0:Date.now();state.delete(t.id);await save(t);strip();if(t===cur)lyrics()})});
+  add('البحث التلقائي: '+(S.auto!==false?'شغال':'متوقف'),()=>{S.auto=S.auto===false;keep();lyrics()});
+  add('الشريط: '+(S.strip!==false?'ظاهر':'مخفي'),()=>{S.strip=S.strip===false;keep();strip();lyrics()});
   const pick=Object.assign(document.createElement('input'),{type:'file',accept:'.lrc,.txt'});
-  pick.onchange=async()=>{const b=await pick.files[0].arrayBuffer();try{t.lrc=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{t.lrc=new TextDecoder('windows-1256').decode(b)}await save(t);lyrics()};
-  const box=document.createElement('div');box.id='lrc';box.style.cssText='max-height:45vh;overflow:auto';
-  $('#px').append(pick,box);
-  parse(t.lrc||'').forEach(l=>{const p=document.createElement('p');p.textContent=l.text||'♪';p.dir='auto';p.style.padding='6px';if(l.at!==null){p.dataset.at=l.at;p.style.cursor='pointer';p.onclick=()=>seekTo(l.at)}box.append(p)})}
+  pick.onchange=async()=>{const b=await pick.files[0].arrayBuffer();try{t.lrc=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{t.lrc=new TextDecoder('windows-1256').decode(b)}state.delete(t.id);await save(t);strip();lyrics()};
+  $('#px').append(pick)}
+// شريط الكلمات فوق الصورة
+$('#stage').insertAdjacentHTML('beforeend','<div id="lov" dir="auto" style="position:absolute;bottom:0;left:0;right:0;z-index:3;max-height:40%;overflow:auto;white-space:pre-line;text-align:center;font-size:18px;font-weight:700;padding:8px;background:#000b;border-top:1px solid var(--c);border-radius:12px" hidden></div>');
+let shown=[];
+function strip(){const o=$('#lov');shown=parse(cur?.lrc||'');o.hidden=S.strip===false||!shown.length;o.scrollTop=0;
+  o.textContent=shown[0]?.at===null?shown.map(l=>l.text).join('\n'):'♪'}
+v.addEventListener('timeupdate',()=>{if(!shown.length||shown[0].at===null)return;let i=-1;while(shown[i+1]&&shown[i+1].at<=v.currentTime)i++;
+  const text=(shown[i]?.text||'♪')+'\n'+(shown[i+1]?.text||'');if($('#lov').textContent!==text)$('#lov').textContent=text});
+v.addEventListener('loadedmetadata',async()=>{const t=cur;if(!t)return;strip();if(t.video||S.auto===false)return;await tags(t);search(t)});
 let line;
 v.addEventListener('timeupdate',()=>{const a=[...document.querySelectorAll('#lrc [data-at]')],n=a.filter(p=>+p.dataset.at<=v.currentTime).pop();a.forEach(p=>{p.style.color=p===n?'var(--c)':'';p.style.fontSize=p===n?'20px':''});if(n&&n!==line){line=n;n.scrollIntoView({block:'center',behavior:'smooth'})}});
 v.addEventListener('loadstart',()=>{if($('#lrc')&&!$('#panel').hidden)lyrics()});
@@ -766,6 +805,80 @@ function menu(){learning=null;open('✨ المميزات');
   add('🔋 MIDO Eco Mode: '+(S.eco?'شغال':'متوقف'),()=>{window.eco=S.eco=!S.eco;keep();calm();menu()});
   add('🎤 الكلمات',lyrics);add('🎚 تحسين الصوت',sound);
   add('🔀 Crossfade: '+(S.xf?S.xf+' ثواني':'متوقف'),()=>{S.xf={0:3,3:6,6:10,10:0}[S.xf]??0;keep();menu()});
-  add('😴 مؤقت النوم',sleep);add('💾 نسخ احتياطي',backups);add('⌨ الاختصارات',keys)}
+  add('😴 مؤقت النوم',sleep);add('💾 نسخ احتياطي',backups);add('⌨ الاختصارات',keys);window.extra?.(add)}
 $('#fav').insertAdjacentHTML('beforebegin','<button id="more" aria-label="المميزات" style="font-size:26px">✨</button>');$('#more').onclick=menu;
+})();
+
+// ===== المساعد والإحصائيات والأتمتة =====
+(()=>{
+const load_=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
+const log=load_('mido-log',{}),A=load_('mido-auto',{}),F=load_('mido-fx',{bal:0,norm:false,color:''});
+const put=(k,o)=>localStorage.setItem(k,JSON.stringify(o));
+const open=title=>{panel(`<h3>${title}</h3><div id="ax" dir="rtl"></div>`)};
+const say=text=>{const p=document.createElement('p');p.textContent=text;p.dir='auto';$('#ax').append(p)};
+const add=(text,fn)=>$('#ax').append(btn(text,text,fn));
+const input=(type,value,fn,label)=>{const l=document.createElement('label'),i=document.createElement('input');l.style.display='block';l.textContent=label+' ';i.type=type;i.value=value;i.onchange=()=>fn(i.value);l.append(i);$('#ax').append(l);return i};
+const day=(d=new Date())=>d.toLocaleDateString('en-CA');
+// الإحصائيات
+let last=0,pending=0;
+v.addEventListener('timeupdate',()=>{const d=v.currentTime-last;last=v.currentTime;if(!cur||v.paused||d<=0||d>2)return;const x=log[day()]||={};x[cur.id]=(x[cur.id]||0)+d;if((pending+=d)>10){pending=0;put('mido-log',log)}});
+v.addEventListener('pause',()=>put('mido-log',log));
+function top(prefix,key){const sum={};for(const [d,x] of Object.entries(log))if(d.startsWith(prefix))for(const [id,s] of Object.entries(x)){const t=tracks.find(t=>t.id===id),k=t&&t[key];if(k)sum[k]=(sum[k]||0)+s}return Object.entries(sum).sort((a,b)=>b[1]-a[1]).slice(0,3)}
+const total=prefix=>Math.round(Object.entries(log).filter(([d])=>d.startsWith(prefix)).reduce((n,[,x])=>n+Object.values(x).reduce((a,b)=>a+b,0),0)/60);
+function stats(){open('الإحصائيات');for(const [n,p] of [['النهارده',day()],['الشهر',day().slice(0,7)],['السنة',day().slice(0,4)]]){say(`${n}: ${total(p)} دقيقة`);
+  for(const [label,key] of [['أغاني','name'],['فنانين','artist'],['أنواع','genre']]){const r=top(p,key);if(r.length)say(label+': '+r.map(x=>x[0]).join('، '))}}
+  add('تصدير',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(log)]));a.download='mido-history.json';a.click()});
+  add('مسح السجل',()=>{open('تمسح سجل الاستماع؟');add('أيوه امسح',async()=>{for(const k in log)delete log[k];put('mido-log',log);for(const t of tracks){t.last=0;t.plays=0;await save(t)}render();stats()})})}
+// المساعد (أوامر محددة، من غير نموذج)
+const n=s=>s.toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
+const play=l=>{if(!l.length)return 'مالقيتش أغاني مناسبة';queue=l;load(l[0]);return 'بشغّل '+l[0].name};
+const vol=d=>{const s=$('#vol');s.value=Math.max(0,Math.min(1,+s.value+d));s.dispatchEvent(new Event('input'));return 'الصوت '+Math.round(s.value*100)+'%'};
+function run(raw){const q=n(raw),has=r=>r.test(q);
+  if(has(/^(وقف|ايقاف|اوقف|استني|pause|stop)/))return v.pause(),'وقفت';
+  if(has(/^(كمل|استانف|resume)|^(شغل|play)$/))return toggle(),'تمام';
+  if(has(/التالي|اللي بعد|غيرها|next/))return step(1),'التالية';
+  if(has(/السابق|اللي قبل|previous/))return step(-1),'السابقة';
+  if(has(/(علي|ارفع).*صوت|volume up/))return vol(.1);
+  if(has(/(وطي|اخفض|قلل).*صوت|volume down/))return vol(-.1);
+  if(has(/توفير|eco/))return window.eco=true,calm(),'شغلت وضع التوفير';
+  if(has(/اكتر فنان|top artist/))return top('','artist')[0]?.[0]||'لسه مفيش بيانات كفاية';
+  if(has(/اكتر اغني|top song/))return top('','name')[0]?.[0]||'لسه مفيش بيانات كفاية';
+  if(has(/اخر اغني|last song/))return play(tracks.filter(t=>t.last&&t!==cur).sort((a,b)=>b.last-a.last));
+  if(has(/قايمه|قائمه|playlist/)&&has(/مفضل|favou?rite/)){const l=tracks.filter(t=>t.fav);if(!l.length)return 'مفيش مفضلة';makeList('المفضلة',l.map(t=>t.id));return 'عملت قائمة المفضلة'}
+  if(has(/قايمه|قائمه|playlist/)&&has(/ساعه|دقيق|hour|minute/)){const goal=(+q.match(/\d+/)?.[0]||1)*(has(/دقيق|minute/)?60:3600);let sum=0;const ids=[];
+    for(const t of [...tracks].sort(()=>Math.random()-.5))if(t.dur&&sum<goal){ids.push(t.id);sum+=t.dur}
+    if(!ids.length)return 'مفيش أغاني معروف مدتها';makeList(`قائمة ${Math.round(sum/60)} دقيقة`,ids);return `عملت قائمة ${Math.round(sum/60)} دقيقة`}
+  const m=q.match(/^(?:شغل|play|دور علي|ابحث عن)\s+(?:لي\s+)?(?:اغاني\s+|اغنيه\s+|قايمه\s+|playlist\s+)?(.+)/);
+  if(m){const list=lists().find(p=>n(p.name)===m[1]);return play(list?list.ids.map(i=>tracks.find(t=>t.id===i)).filter(Boolean):tracks.filter(t=>n([t.name,t.artist,t.album,t.genre].join(' ')).includes(m[1])))}
+  return 'مافهمتش. جرّب: شغل + اسم، وقف، التالي، علي الصوت، اعمل قائمة مدتها ساعة'}
+const chat=[];
+function ai(){open('MIDO Assistant');chat.slice(-6).forEach(say);const i=input('text','',()=>{},'اكتب أمرك');i.dir='auto';i.onkeydown=e=>{if(e.key!=='Enter'||!i.value.trim())return;chat.push(i.value,'← '+run(i.value));ai()};i.focus()}
+// الصوت: توازن وضغط مستوى
+let pan,comp;
+const apply=()=>{if(!pan)return;pan.pan.value=F.bal;comp.threshold.value=F.norm?-24:0;comp.ratio.value=F.norm?4:1;comp.knee.value=F.norm?30:0};
+window.fx=()=>{comp=ac.createDynamicsCompressor();pan=ac.createStereoPanner();apply();return[comp,pan]};
+const paint=()=>F.color?document.documentElement.style.setProperty('--c',F.color):document.documentElement.style.removeProperty('--c');
+paint();
+function studio(){open('الصوت والشكل');const r=input('range',0,x=>{F.bal=+x;put('mido-fx',F);apply()},'التوازن (يسار/يمين)');Object.assign(r,{min:-1,max:1,step:.1,value:F.bal});
+  add('موازنة مستوى الصوت: '+(F.norm?'شغالة':'متوقفة'),()=>{F.norm=!F.norm;put('mido-fx',F);apply();studio()});
+  input('color',F.color||'#0a84ff',x=>{F.color=x;put('mido-fx',F);paint()},'لون الإضاءة');
+  add('اللون الافتراضي',()=>{F.color='';put('mido-fx',F);theme('blue');paint()})}
+// الأتمتة
+let fired='';
+const tick=()=>{const t=new Date().toTimeString().slice(0,5),key=day()+t;if(fired!==key){if(t===A.start){fired=key;if(v.paused)toggle()}if(t===A.stop){fired=key;v.pause()}}};
+setInterval(tick,20000);
+navigator.getBattery?.().then(b=>{const f=()=>{if(A.eco&&!b.charging){window.eco=true;calm()}};b.onchargingchange=f;f()});
+setTimeout(()=>{const p=lists().find(p=>p.name===A.list);if(p)play(p.ids.map(i=>tracks.find(t=>t.id===i)).filter(Boolean))},2500);
+function auto(){open('الأتمتة (والبرنامج مفتوح)');const set=k=>x=>{A[k]=x;put('mido-auto',A)};
+  input('time',A.start||'',set('start'),'شغّل الساعة');input('time',A.stop||'',set('stop'),'وقّف الساعة');
+  input('text',A.list||'',set('list'),'بلاي ليست عند الفتح (اسمها)');
+  add('Eco على البطارية: '+(A.eco?'شغال':'متوقف'),()=>{set('eco')(!A.eco);auto()})}
+// مراقب الموارد (أرقام حقيقية من Electron)
+let mon;
+function monitor(){open('Resource Monitor');const box=document.createElement('p');box.id='mon';box.dir='ltr';box.style.whiteSpace='pre';$('#ax').append(box);clearInterval(mon);
+  const read=async()=>{if(!$('#mon')||$('#panel').hidden)return clearInterval(mon);
+    if(!window.desk?.stats){box.textContent='متاح في نسخة ويندوز المتثبتة بس';return}
+    const r=await desk.stats();box.textContent=r.map(([k,m,c])=>`${k}: ${Math.round(m/1024)} MB, CPU ${c.toFixed(1)}%`).join('\n')+`\nRAM total: ${Math.round(r.reduce((a,x)=>a+x[1],0)/1024)} MB\nAudio: ${ac?.state||'idle'}`};
+  read();mon=setInterval(read,2000)}
+window.extra=more=>{more('🤖 المساعد',ai);more('📊 الإحصائيات',stats);more('🎛 الصوت والشكل',studio);more('⚡ الأتمتة',auto);more('🖥 الموارد',monitor)};
 })();
