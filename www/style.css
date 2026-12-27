@@ -87,3 +87,4 @@ html body #list.selecting li.sel::before{animation:lbpop .3s}
 html body #plbox .pl{flex-wrap:wrap}
 html body #plbox .pl .nm{flex:1 0 100%}
 html body #plbox .pl button:not(.nm){flex:1;min-height:42px}
+#list li{content-visibility:auto;contain-intrinsic-size:auto 60px}

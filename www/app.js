@@ -24,7 +24,7 @@ async function remove(t){await store('readwrite',s=>s.delete(t.id));tracks=track
 $('#files').onchange=async e=>{for(const f of e.target.files){
   const t={id:crypto.randomUUID(),name:f.name.replace(/\.[^.]+$/,''),video:f.type.startsWith('video'),file:f};tracks.push(t);await save(t)}
   e.target.value='';render();toast('تمت الإضافة')};
-function load(t){cur=t;URL.revokeObjectURL(url);url=URL.createObjectURL(t.file);v.src=url;t.last=Date.now();save(t);
+function load(t){cur=t;URL.revokeObjectURL(url);url=URL.createObjectURL(t.file);v.src=url;t.last=Date.now();t.plays=(t.plays||0)+1;save(t);
   $('#title').textContent=t.name;$('#sub').textContent='MIDO Player';document.body.classList.toggle('video',t.video);start();meta();render()}
 function start(){
   if(!ac){ac=new AudioContext();an=ac.createAnalyser();an.fftSize=128;ac.createMediaElementSource(v).connect(an);an.connect(ac.destination);draw()}
@@ -54,12 +54,24 @@ $('#fav').onclick=()=>{if(cur){cur.fav=!cur.fav;save(cur);render()}};
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('#stage').requestFullscreen();
 $('#q').oninput=render;
 document.onkeydown=e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();toggle()}if(e.code==='ArrowRight')seekTo(v.currentTime+5);if(e.code==='ArrowLeft')seekTo(v.currentTime-5)};
-function draw(){requestAnimationFrame(draw);const c=$('#viz'),g=c.getContext('2d'),d=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(d);
+let raf=0,drawn=0,freq,color;
+function draw(t=0){raf=0;const c=$('#viz');
+  if(!an||v.paused||document.hidden||!c.clientWidth||!c.clientHeight||document.body.classList.contains('mini'))return;
+  raf=requestAnimationFrame(draw);if(t-drawn<(window.eco?90:33))return;drawn=t;
+  freq||=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(freq);color||=getComputedStyle(document.documentElement).getPropertyValue('--c');
   if(c.width!==c.clientWidth||c.height!==c.clientHeight){c.width=c.clientWidth;c.height=c.clientHeight}
-  g.clearRect(0,0,c.width,c.height);g.fillStyle=g.shadowColor=getComputedStyle(document.documentElement).getPropertyValue('--c');g.shadowBlur=10;
-  const n=48,w=c.width/n;for(let i=0;i<n;i++){const h=d[i]/255*c.height;g.fillRect(i*w,c.height-h,w*.6,h)}}
+  const g=c.getContext('2d'),n=window.eco?24:48,w=c.width/n;g.clearRect(0,0,c.width,c.height);g.fillStyle=color;
+  for(let i=0;i<n;i++){const h=freq[i*(48/n)]/255*c.height;g.fillRect(i*w,c.height-h,w*.6,h)}}
+const kick=()=>{if(!raf)draw()};
+// إيقاف الحركات المستمرة لما البرنامج مش قدامك أو في وضع Eco
+function calm(){const off=window.eco||v.paused||document.hidden||!document.hasFocus();
+  for(const a of document.getAnimations())if(a.effect?.getTiming().iterations===Infinity)off?a.pause():a.play()}
+const later=()=>setTimeout(()=>{calm();kick()},100);
+['focus','blur','resize','click'].forEach(e=>addEventListener(e,later));
+['visibilitychange','fullscreenchange'].forEach(e=>document.addEventListener(e,later));
+['play','pause','loadedmetadata'].forEach(e=>v.addEventListener(e,later));
 function panel(html){const p=$('#panel');p.innerHTML=html+'<br><button id="x">إغلاق</button>';p.hidden=false;$('#x').onclick=()=>p.hidden=true}
-const theme=t=>{document.documentElement.dataset.theme=t;try{localStorage.theme=t}catch{}};
+const theme=t=>{color='';document.documentElement.dataset.theme=t;try{localStorage.theme=t}catch{}};
 function settings(){panel('<h3>اللون</h3>'+['red:أحمر','blue:أزرق','gold:ذهبي','purple:بنفسجي','cyan:سماوي'].map(x=>{const [k,n]=x.split(':');return`<button data-t="${k}">${n}</button>`}).join('')+`<h3>التحديث (الإصدار ${CFG.version})</h3><button id="up">ابحث عن تحديث</button>`);
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>theme(b.dataset.t));$('#up').onclick=()=>check(true)}
 // Updates: electron-updater on Windows, web bundle swap on Android
@@ -193,11 +205,14 @@ list.insertAdjacentHTML('beforebegin',`<div class="ph"><b>♫ Playlist</b><span>
 list.insertAdjacentHTML('afterend','<div class="peq">'+Array.from({length:32},(_,i)=>`<s style="height:${25+(i*37)%75}%;--i:${i}"></s>`).join('')+'</div>');
 $('#pq').onclick=()=>$('#q').focus();
 side.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
+let chain=Promise.resolve();
 function length(t,el){
   if(t.dur){el.textContent=fmt(t.dur);return}
+  chain=chain.then(()=>new Promise(done=>{if(t.dur){el.textContent=fmt(t.dur);return done()}
   const a=new Audio(),u=URL.createObjectURL(t.file);a.preload='metadata';
-  a.onloadedmetadata=()=>{t.dur=a.duration;el.textContent=fmt(t.dur);save(t);URL.revokeObjectURL(u)};
-  a.onerror=()=>URL.revokeObjectURL(u);a.src=u}
+  const end=()=>{a.removeAttribute('src');a.load();URL.revokeObjectURL(u);done()};
+  a.onloadedmetadata=()=>{t.dur=a.duration;el.textContent=fmt(t.dur);save(t);end()};
+  a.onerror=end;a.src=u}))}
 function decorate(){
   side.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
   const l=visible();
@@ -647,7 +662,8 @@ body.mini #xt{display:none}
 function match(t,q){const k=window.kind||'all';if(k!=='all'&&(k==='video')!==!!t.video)return false;
   const h=[t.name,t.artist,t.album,t.genre].join(' ').toLowerCase();return q.split(/\s+/).every(w=>h.includes(w))}
 (()=>{
-const S=Object.assign({smart:false,xf:0,eq:[0,0,0,0,0],presets:{},keys:{}},JSON.parse(localStorage.getItem('mido-x')||'{}'));
+const S=Object.assign({eco:false,smart:false,xf:0,eq:[0,0,0,0,0],presets:{},keys:{}},JSON.parse(localStorage.getItem('mido-x')||'{}'));
+window.eco=S.eco;
 const keep=()=>localStorage.setItem('mido-x',JSON.stringify(S));
 const hide=()=>$('#panel').hidden=true;
 const add=(text,fn,to='#px')=>{const b=btn(text,text,fn);$(to).append(b);return b};
@@ -690,7 +706,7 @@ function sound(){open('تحسين الصوت');
   add('حفظ إعدادي',()=>{if(name.value.trim()){S.presets[name.value.trim()]=[...S.eq];keep();sound()}})}
 // Crossfade
 const vol=()=>+$('#vol').value;
-function stopFade(){clearInterval(fade);fade=0;ghost?.pause();v.volume=vol()}
+function stopFade(){clearInterval(fade);fade=0;ghost?.pause();ghost?.removeAttribute('src');URL.revokeObjectURL(gurl);v.volume=vol()}
 v.addEventListener('timeupdate',()=>{
   if(!S.xf||fade||!ghost||v.paused||repeat===2||cur?.video||!(v.duration>S.xf*2)||v.duration-v.currentTime>S.xf)return;
   const n=upcoming();if(!n||n.video||n===cur)return;
@@ -699,7 +715,6 @@ v.addEventListener('timeupdate',()=>{
   v.volume=0;if(!queue.includes(n))queue.push(n);load(n)});
 v.addEventListener('pause',()=>{if(fade&&v.readyState>2&&!v.ended)stopFade()});
 ['#next','#prev'].forEach(q=>$(q).addEventListener('click',stopFade));$('#list').addEventListener('click',stopFade);
-v.addEventListener('play',()=>{if(cur){cur.plays=(cur.plays||0)+1;save(cur)}});
 // مؤقت النوم
 let until=0;
 function setSleep(m){clearInterval(timer);until=m?Date.now()+m*6e4:0;if(m)timer=setInterval(()=>{const s=(until-Date.now())/1000;if(s<=0){stopFade();v.pause();setSleep(0)}else if($('#left'))$('#left').textContent='متبقي '+fmt(s)},500)}
@@ -748,6 +763,7 @@ function keys(){open('الاختصارات (دوس وبعدين اضغط الج�
 function menu(){learning=null;open('✨ المميزات');
   add('🧠 القائمة الذكية: '+(S.smart?'شغالة':'متوقفة'),()=>{S.smart=!S.smart;keep();menu()});
   if(S.smart)suggest().slice(0,3).forEach(t=>add('▶︎ '+t.name,()=>{queue=[t,...suggest().filter(x=>x!==t)];load(t);hide()}));
+  add('🔋 MIDO Eco Mode: '+(S.eco?'شغال':'متوقف'),()=>{window.eco=S.eco=!S.eco;keep();calm();menu()});
   add('🎤 الكلمات',lyrics);add('🎚 تحسين الصوت',sound);
   add('🔀 Crossfade: '+(S.xf?S.xf+' ثواني':'متوقف'),()=>{S.xf={0:3,3:6,6:10,10:0}[S.xf]??0;keep();menu()});
   add('😴 مؤقت النوم',sleep);add('💾 نسخ احتياطي',backups);add('⌨ الاختصارات',keys)}
