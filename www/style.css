@@ -64,3 +64,26 @@ html body.mini main::before{display:none}
 @keyframes turn{to{--a:360deg}}
 
 
+
+/* أزرار التحديد والبلاي ليست: أكبر ومتحركة */
+html body #selbar,html body #plbox.one{gap:8px;margin-bottom:10px}
+html body #selbar button,html body #plbox button{min-height:42px;padding:9px 16px;border-width:2px;border-radius:22px;font-size:15px;font-weight:700;transition:transform .15s,background .2s;animation:lbglow 1.4s ease-in-out infinite alternate}
+html body #selbar button:hover,html body #plbox button:hover{transform:translateY(-3px) scale(1.05);background:color-mix(in srgb,var(--c) 35%,#000)}
+html body #selbar button:active,html body #plbox button:active{transform:scale(.9)}
+html body #selbar span{font-size:15px;font-weight:700}
+html body #plbox .new{padding:14px;font-size:17px;margin-bottom:12px}
+html body #plbox .pl{gap:6px;margin-bottom:10px;animation:lbin .4s backwards}
+html body #plbox .pl:nth-child(3){animation-delay:.08s}
+html body #plbox .pl:nth-child(4){animation-delay:.16s}
+html body #plbox .pl:nth-child(n+5){animation-delay:.24s}
+html body #plbox .pl button{min-height:52px;min-width:44px;padding:8px 10px}
+html body #plbox .pl .nm{min-width:0;font-size:16px}
+html body #list.selecting li{min-height:58px}
+html body #list.selecting li::before{width:28px;height:28px;font-size:18px}
+html body #list.selecting li.sel::before{animation:lbpop .3s}
+@keyframes lbglow{from{box-shadow:0 0 3px var(--c)}to{box-shadow:0 0 14px var(--c)}}
+@keyframes lbin{from{opacity:0;translate:40px 0}}
+@keyframes lbpop{50%{scale:1.35}}
+html body #plbox .pl{flex-wrap:wrap}
+html body #plbox .pl .nm{flex:1 0 100%}
+html body #plbox .pl button:not(.nm){flex:1;min-height:42px}
