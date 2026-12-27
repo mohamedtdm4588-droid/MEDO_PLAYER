@@ -6,7 +6,7 @@ const send=(s,v)=>w&&!w.isDestroyed()&&w.webContents.send('upd',s,v);
 app.setAppUserModelId('com.mido.player');
 app.whenReady().then(()=>{
   w=new BrowserWindow({width:1280,height:780,minWidth:420,minHeight:600,frame:false,backgroundColor:'#000',icon:path.join(__dirname,'www/logo.png'),
-    webPreferences:{preload:path.join(__dirname,'preload.js'),backgroundThrottling:false}});
+    webPreferences:{preload:path.join(__dirname,'preload.js'),backgroundThrottling:true}});
   w.loadFile('www/index.html');
   autoUpdater.on('update-available',i=>send('loading',i.version));
   autoUpdater.on('download-progress',p=>send('progress',Math.round(p.percent)));
