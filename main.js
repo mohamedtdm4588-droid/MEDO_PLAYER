@@ -29,5 +29,6 @@ ipcMain.on('win',(e,a)=>{
   if(a==='full'){w.setAlwaysOnTop(false);w.setBounds(old);return w.setMinimumSize(420,600);}
   w.close();
 });ipcMain.on('check',()=>autoUpdater.checkForUpdates().catch(()=>send('error')));
+ipcMain.handle('stats',()=>app.getAppMetrics().map(p=>[p.type,p.memory.workingSetSize,p.cpu.percentCPUUsage]));
 ipcMain.on('install',()=>autoUpdater.quitAndInstall());
 app.on('window-all-closed',()=>app.quit());
