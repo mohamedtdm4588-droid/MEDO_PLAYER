@@ -833,7 +833,7 @@ function stats(){open('الإحصائيات');for(const [n,p] of [['النهار
 const n=s=>s.toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
 const play=l=>{if(!l.length)return 'مالقيتش أغاني مناسبة';queue=l;load(l[0]);return 'بشغّل '+l[0].name};
 const vol=d=>{const s=$('#vol');s.value=Math.max(0,Math.min(1,+s.value+d));s.dispatchEvent(new Event('input'));return 'الصوت '+Math.round(s.value*100)+'%'};
-function run(raw){const q=n(raw),has=r=>r.test(q);
+function run(raw){const q=n(raw).replace(/[\u064B-\u0652.,!?؟،]/g,'').trim(),has=r=>r.test(q);
   if(has(/^(وقف|ايقاف|اوقف|استني|pause|stop)/))return v.pause(),'وقفت';
   if(has(/^(كمل|استانف|resume)|^(شغل|play)$/))return toggle(),'تمام';
   if(has(/التالي|اللي بعد|غيرها|next/))return step(1),'التالية';
@@ -852,7 +852,35 @@ function run(raw){const q=n(raw),has=r=>r.test(q);
   if(m){const list=lists().find(p=>n(p.name)===m[1]);return play(list?list.ids.map(i=>tracks.find(t=>t.id===i)).filter(Boolean):tracks.filter(t=>n([t.name,t.artist,t.album,t.genre].join(' ')).includes(m[1])))}
   return 'مافهمتش. جرّب: شغل + اسم، وقف، التالي، علي الصوت، اعمل قائمة مدتها ساعة'}
 const chat=[];
-function ai(){open('MIDO Assistant');chat.slice(-6).forEach(say);const i=input('text','',()=>{},'اكتب أمرك');i.dir='auto';i.onkeydown=e=>{if(e.key!=='Enter'||!i.value.trim())return;chat.push(i.value,'← '+run(i.value));ai()};i.focus()}
+function ai(){open('MIDO Assistant');chat.slice(-6).forEach(say);const i=input('text','',()=>{},'اكتب أمرك');i.dir='auto';i.onkeydown=e=>{if(e.key!=='Enter'||!i.value.trim())return;handle(i.value)};i.focus();extras()}
+// نموذج محلي (Ollama) + أوامر صوتية (Whisper)
+const M=load_('mido-ai',{model:''}),OL='http://localhost:11434/api/';
+const post=(path,body)=>fetch(OL+path,{method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(90000)}).then(r=>{if(!r.ok)throw 0;return r.json()});
+let note='';
+async function handle(text){let out=run(text);
+  if(out.startsWith('مافهمتش')&&M.model){note='النموذج بيفكر…';ai();
+    try{const r=await post('chat',{model:M.model,stream:false,format:'json',messages:[{role:'system',content:'حوّل طلب المستخدم لأمر واحد من دول بالظبط ورد JSON بالشكل {"command":"..."}: "وقف"، "كمل"، "التالي"، "السابق"، "علي الصوت"، "وطي الصوت"، "شغل <اسم أغنية أو فنان أو نوع>"، "آخر أغنية"، "أكتر فنان"، "أكتر أغنية"، "اعمل قائمة المفضلة"، "اعمل قائمة مدتها <رقم> دقيقة"، "توفير الطاقة". لو الطلب مش منهم رد {"command":""}.'},{role:'user',content:(chat.length?'الكلام اللي فات: '+chat.slice(-4).join(' | ')+'\n':'')+'الطلب: '+text}]});
+      const c=JSON.parse(r.message.content).command;if(typeof c==='string'&&c)out=run(c)}
+    catch{out='تعذّر الاتصال بالنموذج، اتأكد إن Ollama شغال'}}
+  note='';chat.push(text,'← '+out);if($('#ax')&&!$('#panel').hidden)ai();else toast(out)}
+function extras(){if(note)say(note);
+  add(rec?'⏹ خلصت كلام':'🎙 اتكلم',listen);
+  add('النموذج: '+(M.model||'متوقف'),async()=>{if(M.model){post('generate',{model:M.model,keep_alive:0}).catch(()=>{});M.model='';put('mido-ai',M);return ai()}
+    try{const models=(await(await fetch(OL+'tags')).json()).models.map(m=>m.name);if(!models.length)throw 0;open('اختار النموذج');models.forEach(name=>add(name,()=>{M.model=name;put('mido-ai',M);ai()}))}
+    catch{toast('ثبّت Ollama ونزّل نموذج الأول')}})}
+let worker,rec,stopT;
+function voice(){if(worker)return worker;
+  const src=`import {pipeline} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6';let p;
+onmessage=async e=>{try{p||=pipeline('automatic-speech-recognition','Xenova/whisper-base',{dtype:'q8'});const r=await(await p)(e.data,{language:'arabic',task:'transcribe'});postMessage({text:r.text})}catch(x){p=null;postMessage({error:1})}}`;
+  worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})),{type:'module'});
+  const fail=()=>{note='';toast('تعذّر تشغيل نموذج الصوت (أول مرة محتاجة نت)');worker?.terminate();worker=null};
+  worker.onerror=fail;worker.onmessage=e=>{if(e.data.error)return fail();note='';const t=e.data.text.trim();t?handle(t):toast('ماسمعتش حاجة')};return worker}
+async function listen(){if(rec)return rec.stop();
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch{return toast('مش قادر أفتح الميكروفون')}
+  const was=!v.paused,parts=[];v.pause();rec=new MediaRecorder(stream);rec.ondataavailable=e=>parts.push(e.data);
+  rec.onstop=async()=>{clearTimeout(stopT);rec=null;stream.getTracks().forEach(t=>t.stop());if(was)v.play();
+    try{const c=new AudioContext({sampleRate:16000}),a=(await c.decodeAudioData(await new Blob(parts).arrayBuffer())).getChannelData(0).slice();c.close();note='بحوّل الصوت لكلام…';if($('#ax'))ai();voice().postMessage(a,[a.buffer])}catch{toast('تعذّر قراءة التسجيل')}};
+  rec.start();stopT=setTimeout(()=>rec?.stop(),6000);ai()}
 // الصوت: توازن وضغط مستوى
 let pan,comp;
 const apply=()=>{if(!pan)return;pan.pan.value=F.bal;comp.threshold.value=F.norm?-24:0;comp.ratio.value=F.norm?4:1;comp.knee.value=F.norm?30:0};
