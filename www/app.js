@@ -370,3 +370,177 @@ html body #stage::after{height:60%;top:auto;transform:none;animation:spin 5s lin
 @keyframes shine2{to{background-position:-250% 0}}
 </style>`);
 })();
+// تحديد الأغاني + قوائم التشغيل
+(()=>{
+const KEY='mido-pls';
+let pls=[],openPl=null,selecting=false,target=null,ready=false,lastView=view;
+const sel=new Set();
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(pls))}catch{toast('تعذّر حفظ البلاي ليست')}};
+const find=id=>pls.find(p=>p.id===id);
+// أول مرة: نقل الأغاني اللي كانت متعلّمة ✓ لبلاي ليست
+function init(){
+  if(ready||!tracks.length)return;ready=true;
+  const ids=tracks.filter(t=>t.pl).map(t=>t.id);
+  if(localStorage.getItem(KEY)===null&&ids.length){pls.push({id:crypto.randomUUID(),name:'My Playlist',ids});persist()}
+}
+try{pls=JSON.parse(localStorage.getItem(KEY))||[]}catch{}
+
+$('#list').insertAdjacentHTML('beforebegin','<div id="plbox"></div><div id="selbar"></div>');
+const box=$('#plbox'),bar=$('#selbar');
+
+const baseVisible=visible;
+visible=function(){
+  if(view!=='Playlist')return baseVisible();
+  const p=find(openPl);if(!p)return [];
+  const q=$('#q').value.toLowerCase();
+  return p.ids.map(id=>tracks.find(t=>t.id===id)).filter(t=>t&&t.name.toLowerCase().includes(q));
+};
+
+const exitSel=()=>{selecting=false;target=null;sel.clear()};
+function addTo(p,ids){
+  const fresh=ids.filter(id=>!p.ids.includes(id));p.ids.push(...fresh);persist();
+  toast(fresh.length?`اتضاف ${fresh.length} إلى ${p.name}`:'موجودين بالفعل في القائمة');
+}
+function drop(p,ids){p.ids=p.ids.filter(id=>!ids.includes(id));persist()}
+
+// نافذة كتابة الاسم
+function askName(title,value,done){
+  panel(`<h3>${title}</h3><input id="pln" dir="auto" maxlength="40" placeholder="اسم البلاي ليست"><br><button id="ok">حفظ</button>`);
+  const i=$('#pln');i.value=value;i.focus();i.select();
+  const ok=()=>{const n=i.value.trim();if(!n)return toast('اكتب اسم الأول');$('#panel').hidden=true;done(n)};
+  $('#ok').onclick=ok;i.onkeydown=e=>{if(e.key==='Enter')ok()};
+}
+function create(done){askName('بلاي ليست جديدة','',name=>{const p={id:crypto.randomUUID(),name,ids:[]};pls.push(p);persist();done(p)})}
+function confirmBox(msg,yes){
+  panel('<h3></h3><button id="ok">أيوه</button>');$('#panel h3').textContent=msg;
+  $('#ok').onclick=()=>{$('#panel').hidden=true;yes()};
+}
+// اختيار البلاي ليست اللي هتتضاف ليها الأغاني
+function picker(ids){
+  panel('<h3>ضيف إلى</h3><div id="pk"></div>');
+  const done=p=>{addTo(p,ids);$('#panel').hidden=true;exitSel();render()};
+  $('#pk').append(...pls.map(p=>btn(p.name,p.name,()=>done(p))),btn('＋ بلاي ليست جديدة','New playlist',()=>create(done)));
+}
+async function removeMany(ids){
+  for(const t of tracks.filter(t=>ids.includes(t.id)))await remove(t);
+  toast(`اتمسح ${ids.length}`);
+}
+const baseRemove=remove;
+remove=async function(t){pls.forEach(p=>p.ids=p.ids.filter(id=>id!==t.id));persist();sel.delete(t.id);await baseRemove(t)};
+
+function paintBox(){
+  box.replaceChildren();box.className='';
+  if(view!=='Playlist')return;
+  const p=find(openPl);
+  if(!p){
+    box.className='all';
+    box.append(btn('＋ بلاي ليست جديدة','New playlist',()=>create(n=>{openPl=n.id;render()})));
+    box.firstChild.className='new';
+    pls.forEach(p=>{
+      const row=document.createElement('div');row.className='pl';
+      const open=btn('☰ '+p.name+' ('+p.ids.length+')',p.name,()=>{openPl=p.id;render()});open.className='nm';
+      row.append(open,
+        btn('▶︎','تشغيل',()=>{const q=p.ids.map(id=>tracks.find(t=>t.id===id)).filter(Boolean);if(!q.length)return toast('القائمة فاضية');queue=q;load(q[0])}),
+        btn('✎','تغيير الاسم',()=>askName('تغيير الاسم',p.name,n=>{p.name=n;persist();render()})),
+        btn('🗑','مسح القائمة',()=>confirmBox(`تمسح "${p.name}"؟ الأغاني نفسها هتفضل موجودة`,()=>{pls=pls.filter(x=>x!==p);persist();render()})));
+      box.append(row);
+    });
+    return;
+  }
+  const title=document.createElement('b');title.textContent=p.name;title.dir='auto';
+  box.className='one';
+  box.append(btn('‹ القوائم','رجوع',()=>{openPl=null;exitSel();render()}),title,
+    btn('＋ أغاني','إضافة أغاني',()=>{view='Home';selecting=true;target=p.id;lastView=view;sel.clear();render()}));
+}
+
+function paintBar(){
+  bar.replaceChildren();
+  if(view==='Playlist'&&!find(openPl))return;
+  const l=visible();
+  if(!selecting){if(l.length)bar.append(btn('☑ تحديد','تحديد',()=>{selecting=true;render()}));return}
+  const all=l.length&&l.every(t=>sel.has(t.id)),ids=[...sel];
+  const need=fn=>()=>ids.length?fn():toast('حدّد أغنية الأول');
+  bar.append(btn(all?'إلغاء تحديد الكل':'تحديد الكل','تحديد الكل',()=>{l.forEach(t=>all?sel.delete(t.id):sel.add(t.id));render()}));
+  const n=document.createElement('span');n.textContent=sel.size+' محدد';bar.append(n);
+  const dest=find(target);
+  if(dest)bar.append(btn('✓ ضيف إلى '+dest.name,'إضافة',need(()=>{addTo(dest,ids);exitSel();view='Playlist';openPl=dest.id;render()})));
+  else{
+    bar.append(btn('＋ بلاي ليست','إضافة لقائمة',need(()=>picker(ids))));
+    const p=view==='Playlist'&&find(openPl);
+    if(p)bar.append(btn('− من القائمة','إزالة من القائمة',need(()=>{drop(p,ids);exitSel();render()})));
+    bar.append(btn('♥ مفضلة','مفضلة',need(async()=>{for(const t of tracks.filter(t=>sel.has(t.id))){t.fav=true;await save(t)}exitSel();render();toast('اتضافوا للمفضلة')})),
+      btn('🗑 مسح','مسح',need(()=>confirmBox(`تمسح ${ids.length} من البرنامج نهائيًا؟`,()=>{exitSel();removeMany(ids)}))));
+  }
+  bar.append(btn('✕ إلغاء','إلغاء',()=>{exitSel();render()}));
+}
+
+const baseRender=render;
+render=function(){
+  init();
+  if(view!==lastView){lastView=view;sel.clear()}
+  baseRender();
+  const p=view==='Playlist'&&find(openPl);
+  const l=visible();
+  $('#list').classList.toggle('selecting',selecting);
+  $('#list').hidden=view==='Playlist'&&!p;
+  $('#list').querySelectorAll('li').forEach((li,i)=>{
+    const t=l[i],add=li.querySelector('button');
+    if(p){add.textContent='−';add.ariaLabel='إزالة من القائمة';add.onclick=e=>{e.stopPropagation();drop(p,[t.id]);render()}}
+    else{add.textContent='+';add.ariaLabel='إضافة لقائمة';add.onclick=e=>{e.stopPropagation();picker([t.id])}}
+    if(!selecting)return;
+    li.classList.toggle('sel',sel.has(t.id));
+    li.onclick=()=>{sel.has(t.id)?sel.delete(t.id):sel.add(t.id);li.classList.toggle('sel',sel.has(t.id));paintBar()};
+  });
+  paintBox();paintBar();
+};
+$('#q').oninput=()=>render();
+document.querySelector('nav button[data-n="Playlist"]').addEventListener('click',()=>{openPl=null;exitSel();render()});
+document.addEventListener('keydown',e=>{
+  if(!selecting||e.target.tagName==='INPUT')return;
+  if((e.ctrlKey||e.metaKey)&&e.code==='KeyA'){e.preventDefault();visible().forEach(t=>sel.add(t.id));render()}
+  if(e.code==='Escape'){exitSel();render()}
+});
+
+// سحب الأغاني وإفلاتها على البرنامج
+const media=f=>/^(audio|video)\//.test(f.type)||/\.(mp3|wav|ogg|oga|m4a|aac|flac|opus|wma|mp4|m4v|webm|mkv|mov)$/i.test(f.name);
+const hasFiles=e=>[...e.dataTransfer.types].includes('Files');
+let depth=0;
+const hint=on=>document.body.classList.toggle('dropping',on);
+document.body.insertAdjacentHTML('beforeend','<div id="dz">⬇ سيب الأغاني هنا</div>');
+addEventListener('dragenter',e=>{if(hasFiles(e)){e.preventDefault();depth++;hint(true)}});
+addEventListener('dragover',e=>{if(hasFiles(e)){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+addEventListener('dragleave',e=>{if(hasFiles(e)&&--depth<=0){depth=0;hint(false)}});
+addEventListener('drop',async e=>{
+  if(!hasFiles(e))return;e.preventDefault();depth=0;hint(false);
+  const files=[...e.dataTransfer.files].filter(media);
+  if(!files.length)return toast('اسحب ملفات صوت أو فيديو');
+  if(!db)return;
+  const p=view==='Playlist'&&find(openPl),added=[];
+  for(const f of files){
+    const t={id:crypto.randomUUID(),name:f.name.replace(/\.[^.]+$/,''),video:f.type.startsWith('video')||/\.(mp4|m4v|webm|mkv|mov)$/i.test(f.name),file:f};
+    tracks.push(t);added.push(t.id);await save(t);
+  }
+  if(p){p.ids.push(...added);persist()}
+  render();toast(`اتضاف ${added.length}`+(p?' إلى '+p.name:''));
+});
+
+document.head.insertAdjacentHTML('beforeend',`<style>
+#dz{display:none;position:fixed;inset:12px;z-index:30;place-items:center;pointer-events:none;font-size:28px;font-weight:700;border:3px dashed var(--c);border-radius:20px;background:#000c}
+body.dropping #dz{display:grid}
+#selbar,#plbox.one{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:none;margin-bottom:8px;direction:rtl}
+#selbar:empty,#plbox:empty{display:none}
+#selbar button,#plbox button{border:1px solid color-mix(in srgb,var(--c) 55%,#000);border-radius:16px;padding:5px 10px;font-size:12px}
+#selbar span{font-size:12px;color:var(--c)}
+#plbox.one b{flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#plbox.all{flex:1;min-height:0;overflow:auto;direction:rtl}
+#plbox .new{display:block;width:100%;padding:10px;margin-bottom:8px;background:color-mix(in srgb,var(--c) 30%,#000)}
+#plbox .pl{display:flex;gap:4px;margin-bottom:6px}
+#plbox .nm{flex:1;min-width:0;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#list.selecting li::before{content:"";width:20px;height:20px;flex:none;border:2px solid var(--c);border-radius:6px;display:grid;place-items:center}
+#list.selecting li.sel::before{content:"✓";background:var(--c)}
+#list.selecting li.sel{background:color-mix(in srgb,var(--c) 25%,transparent)}
+#list.selecting .more,#list.selecting .acts,#list.selecting .th{display:none}
+#pln{width:100%;background:#000;color:#fff;border:1px solid var(--c);border-radius:20px;padding:10px 14px;margin:12px 0}
+</style>`);
+if(db)render();
+})();
